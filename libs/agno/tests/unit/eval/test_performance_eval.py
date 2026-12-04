@@ -1,5 +1,10 @@
 """Unit tests for PerformanceEval and PerformanceResult"""
 
+from unittest.mock import Mock
+
+import pytest
+from rich.console import Console
+
 from agno.db.in_memory import InMemoryDb
 from agno.db.sqlite import SqliteDb
 from agno.eval.performance import PerformanceEval, PerformanceResult
@@ -107,3 +112,28 @@ def test_rerun_stores_a_row_and_a_file_per_run(tmp_path):
     assert {run.run_id for run in db.get_eval_runs()} == {first.run_id, second.run_id}
     assert (tmp_path / f"{first.run_id}.json").exists()
     assert (tmp_path / f"{second.run_id}.json").exists()
+
+
+@pytest.mark.parametrize(
+    ("run_times", "memory_usages", "options", "expected_metrics"),
+    [
+        ([1.0, 2.0], [], {}, {"Time (seconds)": ["1.000000", "2.000000"]}),
+        ([], [3.0, 4.0], {}, {"Memory (MiB)": ["3.000000", "4.000000"]}),
+        (
+            [1.0, 2.0],
+            [3.0, 4.0],
+            {},
+            {"Time (seconds)": ["1.000000", "2.000000"], "Memory (MiB)": ["3.000000", "4.000000"]},
+        ),
+        ([1.0, 2.0], [3.0, 4.0], {"measure_runtime": False}, {"Memory (MiB)": ["3.000000", "4.000000"]}),
+        ([1.0, 2.0], [3.0, 4.0], {"measure_runtime": False, "measure_memory": False}, {}),
+    ],
+)
+def test_print_results_displays_recorded_samples(run_times, memory_usages, options, expected_metrics):
+    result = PerformanceResult(run_id="run-1", run_times=run_times, memory_usages=memory_usages)
+    console = Mock(spec=Console)
+
+    result.print_results(console=console, **options)
+
+    table = console.print.call_args.args[0]
+    assert {column.header: list(column.cells) for column in table.columns} == {"Run #": ["1", "2"], **expected_metrics}

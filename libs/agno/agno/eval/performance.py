@@ -168,6 +168,10 @@ class PerformanceResult:
         if console is None:
             console = Console()
 
+        if self.run_times or self.memory_usages:
+            measure_runtime = measure_runtime and bool(self.run_times)
+            measure_memory = measure_memory and bool(self.memory_usages)
+
         # Create runs table
         results_table = Table(title="Individual Runs", show_header=True, header_style="bold magenta")
         results_table.add_column("Run #", style="cyan")
